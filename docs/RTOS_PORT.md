@@ -49,3 +49,15 @@ recording, shutdown and task handoffs. It cannot prove analog accuracy, DMA
 bus timing, power-latch behaviour or USB electrical behaviour; those need a
 device. A generic Cortex-M emulator alone cannot supply those instrument
 peripherals.
+
+The current first slice is a **view simulator**, available with
+`python3 scripts/simulate.py` at `http://127.0.0.1:8765/`. It uses the real
+LVGL views for both board builds and offers side controls for synthetic scope
+frequency, amplitude, offset and CH2, a DMM voltage, and generator frequency.
+The `ApplicationController`, STM32 drivers, and RTOS are not yet running in it.
+`python3 scripts/simulate.py --test` runs parameterized render smoke tests.
+`python3 scripts/test_rtos_host.py` runs the same FreeRTOS kernel's POSIX port
+with two tasks, notifications and timed delays on the laptop; it does not run
+the instrument application. `python3 scripts/bvt.py` runs these tests, the
+existing host suites, the main screen layout gate, and both RTOS firmware
+builds. `--host-only` skips the cross-compiles.

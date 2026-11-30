@@ -5,7 +5,12 @@
 #include <initializer_list>
 
 // float32 steps as the factory's FPU code (no fused multiply-add: its rounding differs).
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#define OPENOSC_FACTORY_FLOAT
+#else
 #define OPENOSC_FACTORY_FLOAT __attribute__((optimize("fp-contract=off")))
+#endif
 
 namespace openosc::generator {
 namespace {
