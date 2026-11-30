@@ -3,7 +3,11 @@
 
 namespace openosc::plot {
 Storage &applicationStorage() {
+#ifdef OPENOSC_APPLICATION
     alignas(32) static Storage storage __attribute__((section(".scope_plot")));
+#else
+    alignas(32) static Storage storage;
+#endif
     static_assert(sizeof(Storage) < 128 * 1024, "Scope plot exceeds its AXI memory budget");
     return storage;
 }

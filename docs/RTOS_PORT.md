@@ -28,3 +28,24 @@ the NOR/block-device cache, and measure worst-case foreground latency, USB
 enumeration, missed captures and task stack high-water marks on hardware. A
 task cannot make a synchronous NOR erase fast or make FatFs access concurrent
 without an explicit storage owner.
+
+## Laptop tests and a virtual instrument
+
+`pio test -e native` exercises hardware-independent algorithms.
+`pio test -e native_ui` exercises LVGL components and settings screens.
+`python3 scripts/test_ui_screens.py` renders the main instrument screens with
+synthetic scope records, meter readings, generator state, Bode points and
+decoder events under address/undefined-behaviour sanitizers. None of these
+starts the STM32 FreeRTOS kernel or runs the device's `ApplicationController`.
+
+A useful laptop simulator should reuse the real controller and views while
+substituting explicit interfaces for hardware. The first models would supply
+ADC records and trigger events, DMM packets, generator acknowledgements, key
+events, a 320 x 240 display, a clock and a file-backed NOR volume. A ZT706S
+profile would model its external generator module; the ZT703S profile would
+model the DAC path. Delays, corrupt packets, full storage and interrupted
+writes should be injectable. That simulator can check UI flows, settings,
+recording, shutdown and task handoffs. It cannot prove analog accuracy, DMA
+bus timing, power-latch behaviour or USB electrical behaviour; those need a
+device. A generic Cortex-M emulator alone cannot supply those instrument
+peripherals.
