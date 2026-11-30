@@ -61,12 +61,24 @@ def frame(values):
 
 HTML = """<!doctype html><html lang="en"><meta charset="utf-8"><title>OpenOSC UI harness</title>
 <style>body{font:16px system-ui;background:#15191e;color:#eee;margin:30px}main{display:flex;gap:28px;align-items:start}
-img{width:640px;height:480px;image-rendering:pixelated;background:#000;border:3px solid #555;border-radius:12px}
+.instrument{width:640px;max-width:100%}img{display:block;width:100%;aspect-ratio:4/3;image-rendering:pixelated;background:#000;border:3px solid #555;border-radius:12px;box-sizing:border-box}
 aside{width:310px;background:#252c34;padding:20px;border-radius:12px}label{display:block;margin:13px 0}
 input,select{width:100%;font:inherit;padding:6px;box-sizing:border-box;background:#131920;color:white;border:1px solid #65707c}
-small{color:#aeb8c1}</style><h1>OpenOSC UI harness</h1><main><img id="screen" alt="Rendered instrument display">
+small{color:#aeb8c1}.keypad{margin:16px auto 0;max-width:540px}.keyrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}
+.navpad{display:grid;grid-template-areas:'. up .' 'left menu right' '. down .';grid-template-columns:repeat(3,96px);gap:7px;justify-content:center;margin:16px 0}
+.navpad .up{grid-area:up}.navpad .down{grid-area:down}.navpad .left{grid-area:left}.navpad .right{grid-area:right}.navpad .menu{grid-area:menu}
+.keypad button{font:inherit;min-height:46px;background:#354454;color:#fff;border:1px solid #718192;border-radius:8px;cursor:pointer}
+.keypad button:active{background:#52718d}.keypad button:disabled{opacity:.45;cursor:not-allowed}.keypad .power{background:#74343b}
+#reset{padding:8px 12px;min-height:36px;background:#354454;color:#fff;border:1px solid #718192;border-radius:6px;cursor:pointer}
+@media(max-width:1050px){main{flex-direction:column}aside{box-sizing:border-box;width:min(640px,100%)}}</style>
+<h1>OpenOSC UI harness</h1><main><section class="instrument"><img id="screen" alt="Rendered instrument display">
+<div class="keypad" aria-label="Device key layout"><div class="keyrow" aria-label="Function keys">
+<button data-key="1" disabled title="Instrument handler not hosted">F1</button><button data-key="2" disabled title="Instrument handler not hosted">F2</button><button data-key="3" disabled title="Instrument handler not hosted">F3</button><button data-key="4">F4 / Back</button></div>
+<div class="keyrow" aria-label="Mode and measurement keys"><button class="power" data-key="P" disabled title="Instrument handler not hosted">REL / Power</button><button data-key="A" disabled title="Instrument handler not hosted">AUTO / RANGE</button><button data-key="H" disabled title="Instrument handler not hosted">HOLD / SAVE</button><button data-key="V">MODE</button></div>
+<div class="navpad" aria-label="Directional pad"><button class="up" data-key="U" aria-label="Up">▲</button><button class="left" data-key="L" aria-label="Left">◀</button><button class="menu" data-key="M">MENU</button><button class="right" data-key="R" aria-label="Right">▶</button><button class="down" data-key="D" aria-label="Down">▼</button></div>
+<small>Hold MENU for one second to open Settings. Hold an arrow for repeats.</small></div></section>
 <aside><label>Board<select id="board"><option value="703">ZT703S</option><option value="706">ZT706S</option></select></label>
-<label>Screen<select id="mode"><option value="0">Oscilloscope</option><option value="1">Multimeter</option>
+<label>Starting screen<select id="mode"><option value="0">Oscilloscope</option><option value="1">Multimeter</option>
 <option value="2">Generator</option></select></label>
 <label>Scope frequency (Hz)<input id="hz" type="number" min="100" max="200000" value="16000"></label>
 <label>CH1 amplitude (codes)<input id="amplitude" type="range" min="1" max="90" value="40"></label>
@@ -74,14 +86,10 @@ small{color:#aeb8c1}</style><h1>OpenOSC UI harness</h1><main><img id="screen" al
 <label>CH2 enabled<select id="ch2"><option value="1">Yes</option><option value="0">No</option></select></label>
 <label>DMM voltage (V)<input id="volts" type="number" min="-999" max="999" step="0.001" value="-12.345"></label>
 <label>Generator frequency (Hz)<input id="generator" type="number" min="1" max="10000000" value="1000"></label>
-<h2>Key input</h2><p><small>MODE switches the preview screen; hold MENU to open Settings, then MENU and arrows navigate and F4 goes back. F1–F4 instrument functions, HOLD, AUTO and REL require the controller host port.</small></p>
-<div class="keys"><button data-key="V">MODE</button><button data-key="M">MENU</button><button data-key="M" data-duration="1200">Hold MENU</button>
-<button data-key="U">▲</button><button data-key="D">▼</button><button data-key="L">◀</button><button data-key="R">▶</button>
-<button data-key="1" disabled title="Instrument handler not hosted">F1</button><button data-key="2" disabled title="Instrument handler not hosted">F2</button><button data-key="3" disabled title="Instrument handler not hosted">F3</button><button data-key="4">F4 / Back</button>
-<button data-key="H" disabled title="Instrument handler not hosted">HOLD/SAVE</button><button data-key="A" disabled title="Instrument handler not hosted">AUTO/RANGE</button><button data-key="P" disabled title="Instrument handler not hosted">REL/Power</button></div>
-<button id="reset" type="button">Reset key history</button><small id="keylog"></small>
+<h2>Key input</h2><p><small>MODE switches the preview screen; MENU and arrows navigate Settings and F4 goes back. F1–F4 instrument functions, HOLD, AUTO and REL require the controller host port.</small></p>
+<button id="reset" type="button">Reset key history</button> <small id="keylog"></small>
 <p><small>Hold an arrow for repeats. Key timing and Settings navigation use firmware code. This is a UI harness; the firmware's ApplicationController and instrument key handlers are not running.</small></p>
-</aside></main><style>.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0}.keys button,#reset{font:inherit;min-height:38px;background:#354454;color:#fff;border:1px solid #718192;border-radius:6px;cursor:pointer}.keys button:active{background:#52718d}.keys button:disabled{opacity:.45;cursor:not-allowed}#reset{width:100%;margin-bottom:8px}h2{font-size:18px;margin:18px 0 6px}</style>
+</aside></main>
 <script>let pending,strokes=[],down=new Map();function draw(){const q=new URLSearchParams();for(const name of ['board','mode','hz','amplitude','offset','volts','generator','ch2'])q.set(name,document.getElementById(name).value);
 q.set('strokes',strokes.join(','));document.getElementById('screen').src='/frame.bmp?'+q+'&t='+Date.now()}
 function key(code,ms){strokes.push(code+Math.min(3000,Math.max(80,Math.round(ms))));if(strokes.join(',').length>480)strokes.shift();document.getElementById('keylog').textContent=strokes.slice(-8).join('  ');draw()}
