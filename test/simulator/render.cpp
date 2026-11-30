@@ -2,6 +2,8 @@
 // The controller and STM32 hardware drivers are intentionally outside this first slice.
 #include "openosc/ui/application_view.hpp"
 #include "openosc/i18n/text.hpp"
+#include "openosc/input/gestures.hpp"
+#include "openosc/platform/input.hpp"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -42,9 +44,9 @@ double number(const char *text, double fallback, double low, double high) {
 } // namespace
 
 int main(int argc, char **argv) {
-    // mode, scope Hz, CH1 amplitude in codes, CH1 offset in codes, DMM volts, generator Hz, CH2 enabled.
-    if (argc != 8) return 2;
-    const unsigned mode = unsigned(number(argv[1], 0, 0, 2));
+    // mode, scope Hz, CH1 amplitude in codes, CH1 offset in codes, DMM volts, generator Hz, CH2 enabled, keys.
+    if (argc != 9) return 2;
+    unsigned mode = unsigned(number(argv[1], 0, 0, 2));
     const double hz = number(argv[2], 16000, 100, 200000);
     const double amplitude = number(argv[3], 40, 1, 90);
     const double offset = number(argv[4], 0, -60, 60);
@@ -60,8 +62,76 @@ int main(int argc, char **argv) {
     ApplicationView view;
     const Theme theme = Theme::defaults(); // ApplicationView retains references to the theme.
     view.build(theme);
+    ui::SettingsMenu menu;
+    ui::PropertyNavigator navigator;
+    Preferences preferences;
+    bool menuOpen = false;
+    const auto dispatch = [&](const KeyEvents &events) {
+        if (events.shortPress & Keypad::Mode) { mode = (mode + 1) % 3; menuOpen = false; return; }
+        if ((events.longPress & Keypad::Menu) && !menuOpen) {
+            menu.open(); navigator.reset(); menuOpen = true; return;
+        }
+        if (!menuOpen) return;
+        const uint32_t bit = events.shortPress | events.repeat;
+        if (!bit) return;
+        navigator.repeats(events.repeat & ~events.shortPress);
+        const auto back = [&] {
+            if (!menu.back()) menuOpen = false;
+            navigator.reset(menu.selected());
+        };
+        if (menu.information()) { if ((bit & Keypad::Menu) || navigator.backPressed(bit)) back(); return; }
+        ui::SettingsProperties rows(menu, preferences, preferences.scope.runMode);
+        const auto outcome = navigator.keys(bit, rows);
+        menu.select(navigator.row());
+        switch (outcome) {
+        case ui::PropertyNavigator::Outcome::Back: back(); break;
+        case ui::PropertyNavigator::Outcome::Open:
+            menu.enter(navigator.row()); navigator.reset(menu.selected()); break;
+        case ui::PropertyNavigator::Outcome::Changed:
+        case ui::PropertyNavigator::Outcome::Stepped:
+        case ui::PropertyNavigator::Outcome::Restored: preferences = rows.preferences(); break;
+        default: break; // Actions that require hardware have no simulated effect.
+        }
+    };
+    // Strokes are raw key holds (letter + duration in ms). Poll the firmware's gesture engine at
+    // 10 ms intervals, including debounce, long press and repeats, then feed its events to menus.
+    KeyGestures gestures;
+    uint32_t now = 0;
+    gestures.poll(0, now);
+    for (const char *stroke = argv[8]; *stroke;) {
+        uint32_t bit = 0;
+        switch (*stroke++) {
+        case 'M': bit = Keypad::Menu; break;
+        case 'V': bit = Keypad::Mode; break;
+        case 'U': bit = Keypad::Up; break;
+        case 'D': bit = Keypad::Down; break;
+        case 'L': bit = Keypad::Left; break;
+        case 'R': bit = Keypad::Right; break;
+        case '1': bit = Keypad::F1; break;
+        case '2': bit = Keypad::F2; break;
+        case '3': bit = Keypad::F3; break;
+        case '4': bit = Keypad::F4; break;
+        case 'H': bit = Keypad::HoldSave; break;
+        case 'A': bit = Keypad::AutoRange; break;
+        case 'P': bit = Keypad::Relative; break;
+        default: return 2;
+        }
+        char *end = nullptr;
+        const unsigned long duration = std::strtoul(stroke, &end, 10);
+        if (end == stroke || duration < 50 || duration > 3000 || (*end && *end != ',')) return 2;
+        stroke = *end ? end + 1 : end;
+        for (unsigned elapsed = 0; elapsed <= duration + 20; elapsed += 10) {
+            now += 10;
+            dispatch(gestures.poll(bit, now));
+        }
+        for (unsigned elapsed = 0; elapsed < 70; elapsed += 10) {
+            now += 10;
+            dispatch(gestures.poll(0, now));
+        }
+    }
     ApplicationState state;
     state.mode = MeasurementMode(mode);
+    state.settingsOpen = menuOpen;
     view.measurement(state);
     view.battery({4, true, false, false, false});
 
@@ -105,6 +175,13 @@ int main(int argc, char **argv) {
         output.requested.frequencyHz = {uint32_t(generatorHz), 1};
         output.applied.actualHz = {uint64_t(generatorHz), 1};
         view.generator(output);
+    }
+    if (menuOpen) {
+        if (menu.information()) view.information(menu, {});
+        else {
+            ui::SettingsProperties rows(menu, preferences, preferences.scope.runMode);
+            view.settings(menu, rows, navigator, tr(TextId::MsgSavedAtPowerOff));
+        }
     }
     lv_obj_invalidate(lv_screen_active());
     lv_refr_now(display);

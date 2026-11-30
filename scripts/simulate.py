@@ -4,6 +4,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import re
 import subprocess
 import sys
 from urllib.parse import parse_qs, urlsplit
@@ -22,7 +23,7 @@ def build(board):
     cc = [flag.replace("-DOPENOSC_BOARD=703", f"-DOPENOSC_BOARD={board}") for flag in host.CC]
     cxx = [flag.replace("-DOPENOSC_BOARD=703", f"-DOPENOSC_BOARD={board}") for flag in host.CXX]
     c_sources = ui_sources.lvgl(ROOT) + list(cmsis_dsp.SOURCES)
-    cpp_sources = [ROOT / "test/simulator/render.cpp"] + ui_sources.ui(ROOT) + ui_sources.COMMON + ui_sources.RESULTS
+    cpp_sources = [ROOT / "test/simulator/render.cpp", "src/input/gestures.cpp"] + ui_sources.ui(ROOT) + ui_sources.COMMON + ui_sources.RESULTS
     if board == 706:
         cpp_sources += ["src/generator/module_wave.cpp", "src/generator/frame_codec.cpp"]
     with ThreadPoolExecutor() as pool:
@@ -52,7 +53,10 @@ def frame(values):
         except (TypeError, ValueError):
             value = default
         args.append(str(value))
-    return subprocess.run([str(BINARIES[board]), *args], cwd=ROOT, check=True, capture_output=True).stdout
+    strokes = values.get("strokes", [""])[0]
+    if len(strokes) > 512 or (strokes and not re.fullmatch(r"(?:[MUDLRV1234HAP][0-9]{2,4},?)+", strokes)):
+        strokes = ""
+    return subprocess.run([str(BINARIES[board]), *args, strokes], cwd=ROOT, check=True, capture_output=True).stdout
 
 
 HTML = """<!doctype html><html lang="en"><meta charset="utf-8"><title>OpenOSC virtual instrument</title>
@@ -70,9 +74,21 @@ small{color:#aeb8c1}</style><h1>OpenOSC virtual instrument</h1><main><img id="sc
 <label>CH2 enabled<select id="ch2"><option value="1">Yes</option><option value="0">No</option></select></label>
 <label>DMM voltage (V)<input id="volts" type="number" min="-999" max="999" step="0.001" value="-12.345"></label>
 <label>Generator frequency (Hz)<input id="generator" type="number" min="1" max="10000000" value="1000"></label>
-<small>These are synthetic inputs to the real LVGL views. The STM32 controller, peripherals and FreeRTOS kernel are not running here.</small>
-</aside></main><script>let pending;function draw(){const q=new URLSearchParams();for(const name of ['board','mode','hz','amplitude','offset','volts','generator','ch2'])q.set(name,document.getElementById(name).value);
-document.getElementById('screen').src='/frame.bmp?'+q+'&t='+Date.now()}for(const el of document.querySelectorAll('input,select'))el.addEventListener('input',()=>{clearTimeout(pending);pending=setTimeout(draw,80)});draw()</script></html>"""
+<h2>Device keys</h2><div class="keys"><button data-key="V">MODE</button><button data-key="M">MENU</button><button data-key="M" data-duration="1200">Hold MENU</button>
+<button data-key="U">▲</button><button data-key="D">▼</button><button data-key="L">◀</button><button data-key="R">▶</button>
+<button data-key="1">F1</button><button data-key="2">F2</button><button data-key="3">F3</button><button data-key="4">F4 / Back</button>
+<button data-key="H">HOLD</button><button data-key="A">AUTO</button><button data-key="P">REL</button></div>
+<button id="reset" type="button">Reset key history</button><small id="keylog"></small>
+<p><small>Hold an arrow for repeats. Key timing and menu navigation use the firmware's code. Hardware actions and instrument-specific key handlers are not running: this is a menu interaction test, not full controller emulation.</small></p>
+</aside></main><style>.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0}.keys button,#reset{font:inherit;min-height:38px;background:#354454;color:#fff;border:1px solid #718192;border-radius:6px;cursor:pointer}.keys button:active{background:#52718d}#reset{width:100%;margin-bottom:8px}h2{font-size:18px;margin:18px 0 6px}</style>
+<script>let pending,strokes=[],down=new Map();function draw(){const q=new URLSearchParams();for(const name of ['board','mode','hz','amplitude','offset','volts','generator','ch2'])q.set(name,document.getElementById(name).value);
+q.set('strokes',strokes.join(','));document.getElementById('screen').src='/frame.bmp?'+q+'&t='+Date.now()}
+function key(code,ms){strokes.push(code+Math.min(3000,Math.max(80,Math.round(ms))));if(strokes.join(',').length>480)strokes.shift();document.getElementById('keylog').textContent=strokes.slice(-8).join('  ');draw()}
+for(const el of document.querySelectorAll('input,select'))el.addEventListener('input',()=>{clearTimeout(pending);pending=setTimeout(draw,80)});
+for(const button of document.querySelectorAll('[data-key]')){button.addEventListener('pointerdown',e=>{down.set(button,performance.now());button.setPointerCapture(e.pointerId)});
+button.addEventListener('pointerup',()=>{const start=down.get(button);if(start!==undefined){key(button.dataset.key,button.dataset.duration||performance.now()-start);down.delete(button)}});
+button.addEventListener('pointercancel',()=>down.delete(button))}
+document.getElementById('reset').addEventListener('click',()=>{strokes=[];document.getElementById('keylog').textContent='';draw()});draw()</script></html>"""
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -108,7 +124,15 @@ def smoke():
         assert len(image) == len(baseline) and image != baseline, values
     assert frame({"mode": ["1"], "volts": ["24.5"]}) != frame({"mode": ["1"]})
     assert frame({"mode": ["2"], "generator": ["2000"]}) != frame({"mode": ["2"]})
-    print("Virtual instrument smoke: 11 renders passed")
+    menu = frame({"strokes": ["M1200"]})
+    assert menu != baseline and len(menu) == len(baseline)
+    assert frame({"strokes": ["M1200,D80"]}) != menu
+    display_menu = frame({"strokes": ["M1200,M80"]})
+    assert display_menu != menu and display_menu != baseline
+    assert frame({"strokes": ["M1200,M80,480"]}) == menu
+    assert frame({"strokes": ["M1200,D80,460"]}) == baseline
+    assert frame({"strokes": ["V80"]}) == frame({"mode": ["1"]})
+    print("Virtual instrument smoke: 17 renders passed")
 
 
 def main():

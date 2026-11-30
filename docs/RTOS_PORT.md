@@ -54,7 +54,15 @@ The current first slice is a **view simulator**, available with
 `python3 scripts/simulate.py` at `http://127.0.0.1:8765/`. It uses the real
 LVGL views for both board builds and offers side controls for synthetic scope
 frequency, amplitude, offset and CH2, a DMM voltage, and generator frequency.
-The `ApplicationController`, STM32 drivers, and RTOS are not yet running in it.
+Its device-key panel replays raw press/release durations through the firmware's
+`KeyGestures` engine, including debounce, long presses and arrow repeats. Hold
+MENU to open Settings, tap MENU to enter a page or edit a value, use arrows to
+navigate, and F4 to go back. MODE cycles instrument screens. Settings pages use
+the firmware's `SettingsMenu`, `SettingsProperties` and `PropertyNavigator`,
+with choices changed in memory for the current key history. Reset key history
+to start again. Hardware actions and instrument-specific key handlers do not
+execute in this view simulator. The `ApplicationController`, STM32 drivers, and
+RTOS are not yet running in it.
 `python3 scripts/simulate.py --test` runs parameterized render smoke tests.
 `python3 scripts/test_rtos_host.py` runs the same FreeRTOS kernel's POSIX port
 with two tasks, notifications and timed delays on the laptop; it does not run
