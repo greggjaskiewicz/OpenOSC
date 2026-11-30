@@ -59,7 +59,7 @@ Its device-key panel replays raw press/release durations through the firmware's
 MENU to open Settings, tap MENU to enter a page or edit a value, use arrows to
 navigate, and F4 to go back. MODE cycles instrument screens. Settings pages use
 the firmware's `SettingsMenu`, `SettingsProperties` and `PropertyNavigator`,
-with choices changed in memory for the current key history. Reset key history
+with choices changed in memory for the current interaction. Use Reset preview
 to start again. Hardware actions and instrument-specific key handlers do not
 execute in this view simulator. The `ApplicationController`, STM32 drivers, and
 RTOS are not yet running in it. In particular, pressing F1–F4 on the instrument

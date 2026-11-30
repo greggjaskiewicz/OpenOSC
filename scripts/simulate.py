@@ -87,17 +87,17 @@ small{color:#aeb8c1}.keypad{margin:16px auto 0;max-width:540px}.keyrow{display:g
 <label>DMM voltage (V)<input id="volts" type="number" min="-999" max="999" step="0.001" value="-12.345"></label>
 <label>Generator frequency (Hz)<input id="generator" type="number" min="1" max="10000000" value="1000"></label>
 <h2>Key input</h2><p><small>MODE switches the preview screen; MENU and arrows navigate Settings and F4 goes back. F1–F4 instrument functions, HOLD, AUTO and REL require the controller host port.</small></p>
-<button id="reset" type="button">Reset key history</button> <small id="keylog"></small>
+<button id="reset" type="button">Reset preview</button>
 <p><small>Hold an arrow for repeats. Key timing and Settings navigation use firmware code. This is a UI harness; the firmware's ApplicationController and instrument key handlers are not running.</small></p>
 </aside></main>
 <script>let pending,strokes=[],down=new Map();function draw(){const q=new URLSearchParams();for(const name of ['board','mode','hz','amplitude','offset','volts','generator','ch2'])q.set(name,document.getElementById(name).value);
 q.set('strokes',strokes.join(','));document.getElementById('screen').src='/frame.bmp?'+q+'&t='+Date.now()}
-function key(code,ms){strokes.push(code+Math.min(3000,Math.max(80,Math.round(ms))));if(strokes.join(',').length>480)strokes.shift();document.getElementById('keylog').textContent=strokes.slice(-8).join('  ');draw()}
+function key(code,ms){strokes.push(code+Math.min(3000,Math.max(80,Math.round(ms))));if(strokes.join(',').length>480)strokes.shift();draw()}
 for(const el of document.querySelectorAll('input,select'))el.addEventListener('input',()=>{clearTimeout(pending);pending=setTimeout(draw,80)});
 for(const button of document.querySelectorAll('[data-key]')){button.addEventListener('pointerdown',e=>{down.set(button,performance.now());button.setPointerCapture(e.pointerId)});
 button.addEventListener('pointerup',()=>{const start=down.get(button);if(start!==undefined){key(button.dataset.key,button.dataset.duration||performance.now()-start);down.delete(button)}});
 button.addEventListener('pointercancel',()=>down.delete(button))}
-document.getElementById('reset').addEventListener('click',()=>{strokes=[];document.getElementById('keylog').textContent='';draw()});draw()</script></html>"""
+document.getElementById('reset').addEventListener('click',()=>{strokes=[];draw()});draw()</script></html>"""
 
 
 class Handler(BaseHTTPRequestHandler):
