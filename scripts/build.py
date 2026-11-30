@@ -48,6 +48,16 @@ env.BuildSources(env.subst("$BUILD_DIR/vendor/fatfs"), str(root / "vendor/fatfs"
                  src_filter=["+<ff.c>", "+<ffunicode.c>"])
 
 if image_kind == "application":
+    if env.subst("$PIOENV").endswith("firmware_rtos"):
+        env.Append(LINKFLAGS=["-Wl,--defsym=__openosc_rtos=1"])
+        freertos = root / "vendor/freertos"
+        env.Append(CPPPATH=[str(freertos / "include"),
+                            str(freertos / "portable/GCC/ARM_CM7/r0p1")])
+        env.BuildSources(env.subst("$BUILD_DIR/vendor/freertos"), str(freertos),
+                         src_filter=["-<*>", "+<tasks.c>", "+<list.c>"])
+        env.BuildSources(env.subst("$BUILD_DIR/vendor/freertos_port"),
+                         str(freertos / "portable/GCC/ARM_CM7/r0p1"),
+                         src_filter=["+<port.c>"])
     import cmsis_dsp  # noqa: E402
     import font_pack  # noqa: E402
     # The localized faces: their metrics and English's bitmaps into this build, the others into the

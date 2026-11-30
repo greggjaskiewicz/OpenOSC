@@ -67,7 +67,9 @@ SECTIONS {
     /* The DMM session recorder (GitHub #144: its file, record and accumulators), zeroed at reset, built in place on first use. */
     .dmm_log (NOLOAD) : { . = ALIGN(8); _sdmm_log = .; KEEP(*(.dmm_log)) . = ALIGN(8); _edmm_log = .; } > ITCM
     /DISCARD/ : { *(.comment) *(.note*) }
-    ASSERT(_ebss + 49152 < _estack, "Application leaves less than 48 KiB stack")
+    /* The RTOS build has a 36 KiB task stack in .bss; MSP remains for exceptions. */
+    ASSERT(DEFINED(__openosc_rtos) || _ebss + 49152 < _estack, "Application leaves less than 48 KiB stack")
+    ASSERT(!DEFINED(__openosc_rtos) || _ebss + 8192 < _estack, "RTOS application leaves less than 8 KiB exception stack")
     ASSERT(ADDR(.runtime_vectors) == ORIGIN(RAM) && SIZEOF(.runtime_vectors) == 1024, "Runtime vectors must open DTCM")
     ASSERT(ADDR(.framebuffer) == 0x24000000, "Panel framebuffer address changed")
     ASSERT(SIZEOF(.dma_data) >= 1024, "Initialized USB DMA buffers were not linked")

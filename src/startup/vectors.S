@@ -40,10 +40,18 @@ vectors:
 .word HardFault_Handler
 .endr
 core_reserved           /* 7..10 */
+#ifdef OPENOSC_FREERTOS
+.word vPortSVCHandler   /* SVCall */
+#else
 .word Default_Handler   /* SVCall */
+#endif
 .word Default_Handler   /* DebugMonitor */
 .word 0                 /* 13 */
+#ifdef OPENOSC_FREERTOS
+.word xPortPendSVHandler /* PendSV */
+#else
 .word Default_Handler   /* PendSV */
+#endif
 .word SysTick_Handler
 .rept 77                /* IRQ 0..76 */
 .word Default_Handler

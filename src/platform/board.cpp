@@ -3,6 +3,10 @@
 #include "openosc/platform/input.hpp"
 #include "openosc/platform/dma_memory.hpp"
 #include "openosc/platform/watchdog.hpp"
+#ifdef OPENOSC_FREERTOS
+extern "C" void xPortSysTickHandler(void);
+extern "C" volatile uint32_t openosc_rtos_started;
+#endif
 #ifdef OPENOSC_APPLICATION
 #include "openosc/board/current.hpp"
 #include "openosc/platform/input_service.hpp"
@@ -101,6 +105,9 @@ extern "C" void SysTick_Handler() {
     HAL_IncTick();
 #ifdef OPENOSC_APPLICATION
     openosc::InputService::tick(HAL_GetTick());
+#endif
+#ifdef OPENOSC_FREERTOS
+    if (openosc_rtos_started) xPortSysTickHandler();
 #endif
 }
 extern "C" void HAL_Delay(uint32_t ms) { openosc::Board::delay(ms); }

@@ -572,6 +572,10 @@ needs in the firmware and takes the other bitmaps into the font pack of the `.OS
 The host tests draw the checked-in fonts as they are.
 To build one device only, run, for example, `pio run -e recovery -e firmware` for ZT703S.
 
+An experimental [STM32 FreeRTOS port](docs/RTOS_PORT.md) can be built with
+`pio run -e firmware_rtos -e zt706s_firmware_rtos`. These images are not included
+in the default build or release assets.
+
 The firmware version is taken from [`VERSION`](VERSION).
 
 ## Third-party components

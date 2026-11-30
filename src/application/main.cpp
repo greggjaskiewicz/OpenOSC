@@ -11,6 +11,11 @@
 #include "openosc/update/crc32.hpp"
 #include "openosc/update/layout.hpp"
 #include <new>
+#ifdef OPENOSC_FREERTOS
+#include "FreeRTOS.h"
+#include "task.h"
+extern "C" volatile uint32_t openosc_rtos_started;
+#endif
 
 namespace {
 // BootGuard's setting: the run mode written through the normal settings file.
@@ -27,12 +32,22 @@ private:
 };
 } // namespace
 
-int main() {
+namespace {
+#ifdef OPENOSC_FREERTOS
+// DTCM: separate foreground and interrupt stacks. No FreeRTOS heap is linked.
+constexpr uint32_t ApplicationStackWords = 9216; // 36 KiB; checked by StackGuard and the RTOS hook.
+constexpr uint32_t IdleStackWords = 256;
+StaticTask_t applicationTcb, idleTcb;
+StackType_t applicationStack[ApplicationStackWords], idleStack[IdleStackWords];
+bool bootFrameForTask;
+openosc::boot_splash::Style bootStyleForTask;
+#endif
+
+void runApplication(bool bootFrame, openosc::boot_splash::Style bootStyle) {
     using namespace openosc;
-    StackGuard::arm(); // The lowest stack words, far below main's frame now; checked by the main loop.
-    boot_splash::Style bootStyle;
-    const bool bootFrame = Display::takeBootFrame(&bootStyle);
-    if (!Board::initialize(bootFrame)) Watchdog::fatal(boot_diagnostics.error);
+#ifdef OPENOSC_FREERTOS
+    StackGuard::arm(applicationStack);
+#endif
     BootTiming::mark(BootTiming::Start);
     BatteryMonitor battery;
     battery.initialize(); // Also configures the shared ADC12 clock.
@@ -87,4 +102,46 @@ int main() {
     ApplicationController controller(display, nor, fs, preferences, themes, screenshots, data, battery, mcuTemperature);
     controller.bootGuard(guard, start);
     controller.run();
+}
+
+#ifdef OPENOSC_FREERTOS
+void applicationTask(void *) {
+    openosc_rtos_started = 1;
+    runApplication(bootFrameForTask, bootStyleForTask);
+}
+#endif
+} // namespace
+
+#ifdef OPENOSC_FREERTOS
+extern "C" volatile uint32_t openosc_rtos_started = 0;
+extern "C" void vApplicationGetIdleTaskMemory(StaticTask_t **tcb, StackType_t **stack, uint32_t *words) {
+    *tcb = &idleTcb; *stack = idleStack; *words = IdleStackWords;
+}
+extern "C" void vApplicationStackOverflowHook(TaskHandle_t, char *) {
+    openosc::Watchdog::stackOverflow(0);
+}
+extern "C" void openosc_freertos_assert(void) {
+    openosc::Watchdog::fatal(0x52544f53); // RTOS assertion, visible in the reset diagnostics.
+}
+#endif
+
+int main() {
+    using namespace openosc;
+#ifndef OPENOSC_FREERTOS
+    StackGuard::arm(); // The lowest stack words, checked by the foreground loop.
+#endif
+    boot_splash::Style bootStyle;
+    const bool bootFrame = Display::takeBootFrame(&bootStyle);
+    if (!Board::initialize(bootFrame)) Watchdog::fatal(boot_diagnostics.error);
+#ifdef OPENOSC_FREERTOS
+    bootFrameForTask = bootFrame;
+    bootStyleForTask = bootStyle;
+    if (!xTaskCreateStatic(applicationTask, "instrument", ApplicationStackWords, nullptr,
+                           tskIDLE_PRIORITY + 1, applicationStack, &applicationTcb))
+        Watchdog::fatal(0x52544f53);
+    vTaskStartScheduler();
+    Watchdog::fatal(0x52544f53);
+#else
+    runApplication(bootFrame, bootStyle);
+#endif
 }

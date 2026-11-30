@@ -24,7 +24,11 @@
 #define LSE_STARTUP_TIMEOUT 5000U
 #define EXTERNAL_CLOCK_VALUE 12288000U
 #define VDD_VALUE 3300U
+#ifdef OPENOSC_FREERTOS
+#define TICK_INT_PRIORITY 15U // HAL_RCC_ClockConfig also retimes SysTick after the scheduler starts.
+#else
 #define TICK_INT_PRIORITY 0U
+#endif
 #define USE_RTOS 0U
 #define USE_SPI_CRC 0U
 #define USE_HAL_SPI_REGISTER_CALLBACKS 0U
