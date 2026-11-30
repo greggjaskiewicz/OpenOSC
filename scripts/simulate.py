@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and serve a local virtual-instrument panel using OpenOSC's real LVGL views."""
+"""Build and serve a local LVGL view and Settings navigation harness."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -59,12 +59,12 @@ def frame(values):
     return subprocess.run([str(BINARIES[board]), *args, strokes], cwd=ROOT, check=True, capture_output=True).stdout
 
 
-HTML = """<!doctype html><html lang="en"><meta charset="utf-8"><title>OpenOSC virtual instrument</title>
+HTML = """<!doctype html><html lang="en"><meta charset="utf-8"><title>OpenOSC UI harness</title>
 <style>body{font:16px system-ui;background:#15191e;color:#eee;margin:30px}main{display:flex;gap:28px;align-items:start}
 img{width:640px;height:480px;image-rendering:pixelated;background:#000;border:3px solid #555;border-radius:12px}
 aside{width:310px;background:#252c34;padding:20px;border-radius:12px}label{display:block;margin:13px 0}
 input,select{width:100%;font:inherit;padding:6px;box-sizing:border-box;background:#131920;color:white;border:1px solid #65707c}
-small{color:#aeb8c1}</style><h1>OpenOSC virtual instrument</h1><main><img id="screen" alt="Simulated instrument display">
+small{color:#aeb8c1}</style><h1>OpenOSC UI harness</h1><main><img id="screen" alt="Rendered instrument display">
 <aside><label>Board<select id="board"><option value="703">ZT703S</option><option value="706">ZT706S</option></select></label>
 <label>Screen<select id="mode"><option value="0">Oscilloscope</option><option value="1">Multimeter</option>
 <option value="2">Generator</option></select></label>
@@ -74,13 +74,14 @@ small{color:#aeb8c1}</style><h1>OpenOSC virtual instrument</h1><main><img id="sc
 <label>CH2 enabled<select id="ch2"><option value="1">Yes</option><option value="0">No</option></select></label>
 <label>DMM voltage (V)<input id="volts" type="number" min="-999" max="999" step="0.001" value="-12.345"></label>
 <label>Generator frequency (Hz)<input id="generator" type="number" min="1" max="10000000" value="1000"></label>
-<h2>Device keys</h2><div class="keys"><button data-key="V">MODE</button><button data-key="M">MENU</button><button data-key="M" data-duration="1200">Hold MENU</button>
+<h2>Key input</h2><p><small>MODE switches the preview screen; hold MENU to open Settings, then MENU and arrows navigate and F4 goes back. F1–F4 instrument functions, HOLD, AUTO and REL require the controller host port.</small></p>
+<div class="keys"><button data-key="V">MODE</button><button data-key="M">MENU</button><button data-key="M" data-duration="1200">Hold MENU</button>
 <button data-key="U">▲</button><button data-key="D">▼</button><button data-key="L">◀</button><button data-key="R">▶</button>
-<button data-key="1">F1</button><button data-key="2">F2</button><button data-key="3">F3</button><button data-key="4">F4 / Back</button>
-<button data-key="H">HOLD</button><button data-key="A">AUTO</button><button data-key="P">REL</button></div>
+<button data-key="1" disabled title="Instrument handler not hosted">F1</button><button data-key="2" disabled title="Instrument handler not hosted">F2</button><button data-key="3" disabled title="Instrument handler not hosted">F3</button><button data-key="4">F4 / Back</button>
+<button data-key="H" disabled title="Instrument handler not hosted">HOLD/SAVE</button><button data-key="A" disabled title="Instrument handler not hosted">AUTO/RANGE</button><button data-key="P" disabled title="Instrument handler not hosted">REL/Power</button></div>
 <button id="reset" type="button">Reset key history</button><small id="keylog"></small>
-<p><small>Hold an arrow for repeats. Key timing and menu navigation use the firmware's code. Hardware actions and instrument-specific key handlers are not running: this is a menu interaction test, not full controller emulation.</small></p>
-</aside></main><style>.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0}.keys button,#reset{font:inherit;min-height:38px;background:#354454;color:#fff;border:1px solid #718192;border-radius:6px;cursor:pointer}.keys button:active{background:#52718d}#reset{width:100%;margin-bottom:8px}h2{font-size:18px;margin:18px 0 6px}</style>
+<p><small>Hold an arrow for repeats. Key timing and Settings navigation use firmware code. This is a UI harness; the firmware's ApplicationController and instrument key handlers are not running.</small></p>
+</aside></main><style>.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0}.keys button,#reset{font:inherit;min-height:38px;background:#354454;color:#fff;border:1px solid #718192;border-radius:6px;cursor:pointer}.keys button:active{background:#52718d}.keys button:disabled{opacity:.45;cursor:not-allowed}#reset{width:100%;margin-bottom:8px}h2{font-size:18px;margin:18px 0 6px}</style>
 <script>let pending,strokes=[],down=new Map();function draw(){const q=new URLSearchParams();for(const name of ['board','mode','hz','amplitude','offset','volts','generator','ch2'])q.set(name,document.getElementById(name).value);
 q.set('strokes',strokes.join(','));document.getElementById('screen').src='/frame.bmp?'+q+'&t='+Date.now()}
 function key(code,ms){strokes.push(code+Math.min(3000,Math.max(80,Math.round(ms))));if(strokes.join(',').length>480)strokes.shift();document.getElementById('keylog').textContent=strokes.slice(-8).join('  ');draw()}
@@ -132,7 +133,7 @@ def smoke():
     assert frame({"strokes": ["M1200,M80,480"]}) == menu
     assert frame({"strokes": ["M1200,D80,460"]}) == baseline
     assert frame({"strokes": ["V80"]}) == frame({"mode": ["1"]})
-    print("Virtual instrument smoke: 17 renders passed")
+    print("LVGL view harness smoke: 17 renders passed")
 
 
 def main():

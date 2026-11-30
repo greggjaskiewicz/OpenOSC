@@ -575,9 +575,10 @@ To build one device only, run, for example, `pio run -e recovery -e firmware` fo
 An experimental [STM32 FreeRTOS port](docs/RTOS_PORT.md) can be built with
 `pio run -e firmware_rtos -e zt706s_firmware_rtos`. These images are not included
 in the default build or release assets.
-The laptop view simulator starts with `python3 scripts/simulate.py` and opens at
-`http://127.0.0.1:8765/`. Its device keys exercise gesture timing and Settings
-navigation; hardware actions are not simulated yet. Run automated build-verification gates with
+The laptop LVGL view harness starts with `python3 scripts/simulate.py` and opens at
+`http://127.0.0.1:8765/`. Its keys exercise gesture timing and Settings
+navigation. Instrument F1–F4 handlers and hardware actions are not yet running
+on the host. Run automated build-verification gates with
 `python3 scripts/bvt.py`.
 
 The firmware version is taken from [`VERSION`](VERSION).

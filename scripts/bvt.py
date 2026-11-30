@@ -18,7 +18,7 @@ def main():
         ("native algorithms", ["pio", "test", "-e", "native"]),
         ("native LVGL UI", ["pio", "test", "-e", "native_ui"]),
         ("main screen layout", [python, "scripts/test_ui_screens.py"]),
-        ("virtual instrument", [python, "scripts/simulate.py", "--test"]),
+        ("LVGL view harness", [python, "scripts/simulate.py", "--test"]),
         ("FreeRTOS POSIX scheduler", [python, "scripts/test_rtos_host.py"]),
     ]
     if not options.host_only:

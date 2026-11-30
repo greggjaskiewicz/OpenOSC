@@ -50,7 +50,7 @@ bus timing, power-latch behaviour or USB electrical behaviour; those need a
 device. A generic Cortex-M emulator alone cannot supply those instrument
 peripherals.
 
-The current first slice is a **view simulator**, available with
+The current first slice is an **LVGL view harness**, available with
 `python3 scripts/simulate.py` at `http://127.0.0.1:8765/`. It uses the real
 LVGL views for both board builds and offers side controls for synthetic scope
 frequency, amplitude, offset and CH2, a DMM voltage, and generator frequency.
@@ -62,7 +62,11 @@ the firmware's `SettingsMenu`, `SettingsProperties` and `PropertyNavigator`,
 with choices changed in memory for the current key history. Reset key history
 to start again. Hardware actions and instrument-specific key handlers do not
 execute in this view simulator. The `ApplicationController`, STM32 drivers, and
-RTOS are not yet running in it.
+RTOS are not yet running in it. In particular, pressing F1–F4 on the instrument
+preview does not select their on-screen cards: those behaviors are in
+`ApplicationController::scopeKeys`, `meterKeys`, and `generatorKeys`, which are
+not linked into the host harness. The key panel must not be used as evidence
+that instrument button flows pass.
 `python3 scripts/simulate.py --test` runs parameterized render smoke tests.
 `python3 scripts/test_rtos_host.py` runs the same FreeRTOS kernel's POSIX port
 with two tasks, notifications and timed delays on the laptop; it does not run
