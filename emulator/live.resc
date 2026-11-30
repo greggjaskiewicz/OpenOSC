@@ -1,6 +1,7 @@
 mach create "openosc"
 machine LoadPlatformDescription @build/emulator/stm32h7b0_probe.repl
 sysbus LoadELF @.pio/build/firmware/firmware.elf
+sysbus LoadBinary @build/emulator/factory_calibration.bin 0x0801C000
 cpu VectorTableOffset 0x08040400
 logLevel 3
 emulation RunFor "0:0:5"
