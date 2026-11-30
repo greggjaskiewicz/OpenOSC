@@ -1,0 +1,16 @@
+# Experimental real-ARM boot probe. This currently models an H743-like subset
+# of the ZT703S H7B0 and is not yet a complete instrument emulator.
+mach create "openosc"
+machine LoadPlatformDescription @build/emulator/stm32h7b0_probe.repl
+sysbus LoadELF @.pio/build/firmware/firmware.elf
+cpu VectorTableOffset 0x08040400
+logLevel 3
+emulation RunFor "0:0:5"
+cpu PC
+# boot_diagnostics for the current bare ELF: stage, heartbeat, error.
+sysbus ReadDoubleWord 0x20004938
+sysbus ReadDoubleWord 0x2000493C
+sysbus ReadDoubleWord 0x20004940
+dump_file 0x24000000 153600 @/private/tmp/openosc-frame0.rgb565
+dump_file 0x24025800 153600 @/private/tmp/openosc-frame1.rgb565
+quit

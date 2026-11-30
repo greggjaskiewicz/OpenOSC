@@ -1,0 +1,14 @@
+mach create "openosc"
+machine LoadPlatformDescription @build/emulator/stm32h7b0_probe.repl
+sysbus LoadELF @.pio/build/firmware_rtos/firmware.elf
+cpu VectorTableOffset 0x08040400
+logLevel 3
+cpu PC
+emulation RunFor "0:0:1"
+cpu PC
+sysbus ReadDoubleWord 0x200049A0
+sysbus ReadDoubleWord 0x200049A8
+sysbus ReadDoubleWord 0x200049D0
+sysbus ReadDoubleWord 0x200049D4
+sysbus ReadDoubleWord 0x200049D8
+quit
